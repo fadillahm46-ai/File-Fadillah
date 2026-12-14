@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rencana &amp; Daftar Persiapan QCC | Support Equipment Cemerlang</title>
+    <!-- Font Inter untuk tipografi yang bersih dan profesional -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSZip untuk membaca dan mengekstrak foto otomatis dari file Word (.docx) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'Arial', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Pengaturan dasar cetak A4 agar hasil Save as PDF rapi dan tidak terpotong */
+        @page {
+            size: A4 portrait;
+            margin: 14mm 14mm 14mm 14mm;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* Mencegah judul terpisah dari tabel atau konten di bawahnya saat dicetak */
+        h2, h3 {
+            break-after: avoid;
+            page-break-after: avoid;
+        }
+
+        /* Mengunci baris tabel dan kartu foto agar keterangan + foto selalu menyatu dalam 1 halaman */
+        tr, .photo-card, .keep-together {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        @media print {
+            body {
+                background-color: #ffffff !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                max-width: 100% !important;
+                border-radius: 0 !important;
+            }
+            .photo-preview-img {
+                max-height: 115mm !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen pb-14">
+
+    <!-- Panel Kontrol Atas (Otomatis tersembunyi saat dicetak ke PDF) -->
+    <nav class="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-red-700 text-white font-extrabold text-sm flex items-center justify-center shadow-sm">
+                    QCC
+                </div>
+                <div>
+                    <p class="text-sm font-bold text-slate-900 leading-tight">Persiapan QCC | SE Cemerlang</p>
+                    <p class="text-xs text-slate-500">
+                        Foto Terpasang: <span id="photoCounter" class="font-bold text-red-700">0 / 8</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="file" id="docxFileInput" accept=".docx" class="hidden" />
+                <button type="button" id="btnImportDocx" class="px-3 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12"/>
+                    </svg>
+                    Impor Foto dari Word (.docx)
+                </button>
+                <a href="#bagian-foto" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                    Ke Lampiran Foto (8)
+                </a>
+                <button type="button" id="btnOpenResetModal" class="px-3 py-2 text-xs sm:text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-xl transition">
+                    Reset Foto
+                </button>
+                <button type="button" id="btnPrintPdf" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl shadow-sm transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
+                    </svg>
+                    Cetak / Simpan PDF
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Notifikasi Toast (Pengganti alert) -->
+    <div id="toastBox" class="no-print fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg border border-slate-700 transition-all">
+        <p id="toastMessage"></p>
+    </div>
+
+    <!-- Modal Konfirmasi Reset Foto (Pengganti confirm) -->
+    <div id="resetModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+            <h3 class="text-base font-bold text-slate-900 mb-2">Hapus Semua Foto Terpasang?</h3>
+            <p class="text-sm text-slate-600 mb-5">Tindakan ini akan mengosongkan kembali seluruh kotak foto (Foto 1 s/d Foto 8) beserta tautan Google Drive yang tersimpan di browser ini.</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" id="btnCancelReset" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                    Batal
+                </button>
+                <button type="button" id="btnConfirmReset" class="px-4 py-2 text-sm font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl transition">
+                    Ya, Kosongkan Semua
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kontainer Utama Dokumen -->
+    <main class="print-container max-w-5xl mx-auto mt-6 px-4 sm:px-0">
+        <article class="bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-10 print:p-0 print:border-0 print:shadow-none space-y-8">
+
+            <!-- Header Dokumen -->
+            <header class="border-b-2 border-red-700 pb-5">
+                <p class="text-xs font-bold uppercase tracking-widest text-red-700 mb-1">
+                    Quality Control Circle (QCC) | PT Putra Perkasa Abadi
+                </p>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-2">
+                    Rencana &amp; Daftar Persiapan QCC
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                    <span>Tim: <strong class="text-slate-900">Support Equipment Cemerlang</strong></span>
+                    <span class="text-slate-300">|</span>
+                    <span>Terbentuk: <strong class="text-slate-900">1 Juli 2026</strong></span>
+                    <span class="text-slate-300">|</span>
+                    <span>Jumlah Pertemuan: <strong class="text-slate-900">24</strong></span>
+                    <span class="text-slate-300">|</span>
+                    <span>Status: <strong class="text-red-700">Planning</strong></span>
+                </p>
+            </header>
+
+            <!-- Kotak Tema QCC -->
+            <section class="bg-slate-50 border-l-4 border-red-700 rounded-r-xl p-4 sm:p-5">
+                <p class="text-sm sm:text-base text-slate-800 leading-relaxed">
+                    <span class="font-bold text-slate-900">Tema QCC:</span>
+                    <strong>Menurunkan Risiko Unscheduled Breakdown Engine Akibat Kerusakan Air Cleaner Melalui Optimalisasi Management Control</strong>
+                </p>
+            </section>
+
+            <p class="text-sm text-slate-700 leading-relaxed">
+                Dokumen ini merangkum kerangka presentasi QCC yang telah dilengkapi dengan konsep <em>planning</em> perbaikan, alur kerja aplikasi, serta daftar eviden aktual (foto lapangan, data breakdown, dokumentasi kegiatan, dan IK) yang perlu disiapkan oleh tim pada setiap langkah.
+            </p>
+
+            <!-- BAGIAN AWAL: PENGENALAN & PROFIL -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Bagian Awal: Pengenalan &amp; Profil
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Bagian / Slide</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Isi Slide &amp; Keperluan yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">1. Team Profile</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Isi Slide:</strong> Nama Tim (Support Equipment Cemerlang), Tanggal Terbentuk (1 Juli 2026), Jumlah Pertemuan (24), serta struktur anggota (Fasilitator, Ketua, Sekretaris, dan 4 Anggota).</p>
+                                    <p><strong class="text-slate-900">Keperluan:</strong> Foto tim bersama, daftar hadir/absensi 24 kali pertemuan, serta notulensi singkat aktivitas tiap pertemuan.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">2. Peta Persebaran Project (Map)</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Isi Slide:</strong> Peta 16 area project PT Putra Perkasa Abadi di seluruh Indonesia.</p>
+                                    <p><strong class="text-slate-900">Keperluan:</strong> Penanda khusus pada lokasi project tempat tim bernaung dan data ringkas profil site/section Support Equipment.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">3. Visi, Misi &amp; Core Values</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Isi Slide:</strong> Visi &amp; Misi PT PPA serta 6 Core Values (<em>Devotion to God Almighty, Integrity, Teamwork, Creativity, Spirit to be Winner, Work Perfection</em>).</p>
+                                    <p><strong class="text-slate-900">Keperluan:</strong> Penjelasan singkat keterkaitan antara tema QCC yang diangkat dengan poin Misi atau Core Values perusahaan.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">4. Timeline QCC</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Isi Slide:</strong> Jadwal pelaksanaan QCC dari Step 1 hingga Step 8 (masih kosong).</p>
+                                    <p><strong class="text-slate-900">Keperluan:</strong> Tabel <em>Gantt Chart</em> (rencana vs aktual) yang membagi jadwal kegiatan sejak Juli 2026 hingga selesai ke dalam 8 langkah QCC.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Struktur & Anggota Tim -->
+                <div class="pt-2 space-y-2 keep-together">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Struktur &amp; Anggota Tim (Support Equipment Cemerlang)</h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 uppercase text-xs">
+                                    <th class="py-2.5 px-3 font-bold">Peran</th>
+                                    <th class="py-2.5 px-3 font-bold">Nama</th>
+                                    <th class="py-2.5 px-3 font-bold">NRP</th>
+                                    <th class="py-2.5 px-3 font-bold">Jabatan / Dept</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-slate-700">
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">Fasilitator</td>
+                                    <td class="py-2 px-3">YUSTISI LAZUARDI</td>
+                                    <td class="py-2 px-3 font-mono">18013271</td>
+                                    <td class="py-2 px-3">SECTION SUPPORT EQUIPMENT PLANT</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">Ketua</td>
+                                    <td class="py-2 px-3">EKO PERMANA SAPUTERA</td>
+                                    <td class="py-2 px-3 font-mono">14100680</td>
+                                    <td class="py-2 px-3">ACT. GROUP LEADER</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">Sekretaris</td>
+                                    <td class="py-2 px-3">M. IQBAL HIFNURRAHMAN</td>
+                                    <td class="py-2 px-3 font-mono">22005038</td>
+                                    <td class="py-2 px-3">GROUP LEADER</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">Anggota</td>
+                                    <td class="py-2 px-3">SUWARDI</td>
+                                    <td class="py-2 px-3 font-mono">20000527</td>
+                                    <td class="py-2 px-3">GROUP LEADER</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">Anggota</td>
+                                    <td class="py-2 px-3">BRIYAN NOWO PRASETYO W</td>
+                                    <td class="py-2 px-3 font-mono">18105481</td>
+                                    <td class="py-2 px-3">GROUP LEADER</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">Anggota</td>
+                                    <td class="py-2 px-3">DENNY SUHENDAR</td>
+                                    <td class="py-2 px-3 font-mono">22004963</td>
+                                    <td class="py-2 px-3">GROUP LEADER</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">Anggota</td>
+                                    <td class="py-2 px-3">FADILLAH MURSYID</td>
+                                    <td class="py-2 px-3 font-mono">81230336</td>
+                                    <td class="py-2 px-3">ADMIN</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 1: PENENTUAN AKTIVITAS -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Step 1: Penentuan Aktivitas
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Sub-Bagian</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Isi Planning &amp; Eviden Aktual yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">1.1. Identifikasi &amp; Stratifikasi Masalah</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Sering ditemukan <em>air cleaner</em> dalam kondisi rusak dan tidak layak pakai yang menjadi indikasi terjadinya <strong>engine blok</strong> serta memicu <em>unscheduled breakdown engine</em>. Total <em>breakdown</em> unit periode <strong>Juni s/d November 2026 adalah 49 unit</strong> (rata-rata <strong>8 unit/bulan</strong>).</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Rekap data historis 49 unit <em>breakdown</em> (Juni s/d November 2026), foto temuan <em>air cleaner</em> tidak layak/rusak, tabel stratifikasi per tipe unit/area, dan Diagram Pareto penyebab <em>breakdown</em>.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">1.2. Menentukan Masalah dan Tema</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Tema terpilih: <em>"Menurunkan Risiko Unscheduled Breakdown Engine Akibat Kerusakan Air Cleaner Melalui Optimalisasi Management Control"</em>.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Data dampak operasional/produksi akibat <em>breakdown engine</em> untuk memperkuat alasan pemilihan tema.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">1.3. Analisis Pengaruh Tema Terhadap Stakeholder</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Pemetaan dampak terhadap Tim LT/Mekanik (beban kerja teratur &amp; aman), <strong>Tim Track</strong> (kemudahan monitoring &amp; eksekusi penggantian <em>air cleaner</em> baru), Plant/Support Equipment (tercapainya target job <em>cleaning air cleaner</em> yang secara tidak langsung mendukung pencapaian PA), dan Tim Produksi (jam kerja tidak terganggu &amp; target produksi tercapai).</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Tabel matriks harapan <em>stakeholder</em> (Internal Tim, Tim Track, Plant, Produksi, Manajemen, Customer).</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">1.4. Penetapan Sasaran</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Menurunkan <em>unscheduled breakdown engine</em> akibat <em>air cleaner</em> dari rata-rata <strong>8 unit/bulan</strong> (Juni s/d Nov 2026) menjadi maksimal <strong>2 unit/bulan</strong>.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Grafik <em>baseline</em> (8 unit/bulan) vs target (2 unit/bulan) dengan prinsip SMART.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">1.5. Pengesahan Tema</td>
+                                <td class="py-3 px-4 align-top">
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Lembar tanda tangan persetujuan tema &amp; sasaran oleh Ketua Tim, Fasilitator, dan Pimpinan Departemen beserta tanggal pengesahan.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Tabel Matriks Stakeholder (Step 1.3) -->
+                <div class="pt-2 space-y-2 keep-together">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Matriks Analisis Pengaruh Tema Terhadap Stakeholder (Sub-Bagian 1.3)</h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 uppercase text-xs">
+                                    <th class="py-2.5 px-3 w-1/5 font-bold">Stakeholder</th>
+                                    <th class="py-2.5 px-3 w-2/5 font-bold">Harapan / Kebutuhan</th>
+                                    <th class="py-2.5 px-3 w-2/5 font-bold">Pengaruh / Dampak Positif Tema QCC</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-slate-700">
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">1. Internal Tim<br><span class="text-xs font-normal text-slate-500">(Tim SE &amp; Tim LT)</span></td>
+                                    <td class="py-2.5 px-3 align-top">Pembagian beban kerja harian yang merata, jadwal kerja yang jelas, pencatatan riwayat otomatis tanpa risiko lupa tulis manual, serta prosedur kerja yang aman.</td>
+                                    <td class="py-2.5 px-3 align-top">Beban <em>cleaning</em> terbagi rata per hari dan per armada LT, pelaporan <em>close job</em> praktis via aplikasi, serta keselamatan kerja terjamin sesuai Instruksi Kerja (IK).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">2. Tim Track</td>
+                                    <td class="py-2.5 px-3 align-top">Informasi yang akurat dan <em>realtime</em> terkait unit yang telah mencapai batas kuota <em>cleaning</em> agar penggantian komponen baru dapat dilakukan tepat waktu.</td>
+                                    <td class="py-2.5 px-3 align-top">Kemudahan memantau status <em>Masa Pergantian</em> langsung di aplikasi, eksekusi penggantian lebih terencana, dan siklus hitungan otomatis ter-reset ke nol (0).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">3. Plant<br><span class="text-xs font-normal text-slate-500">(Support Equipment &amp; Maintenance)</span></td>
+                                    <td class="py-2.5 px-3 align-top">Pencapaian target pelaksanaan <em>job cleaning air cleaner</em> sesuai jadwal serta penurunan kasus <em>unscheduled breakdown engine</em> akibat kerusakan filter udara.</td>
+                                    <td class="py-2.5 px-3 align-top">Target <em>job cleaning air cleaner</em> tercapai optimal sehingga secara tidak langsung mendukung pencapaian PA unit dan menekan risiko indikasi terjadinya <strong>engine blok</strong>.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">4. Tim Produksi</td>
+                                    <td class="py-2.5 px-3 align-top">Pelaksanaan <em>cleaning air cleaner</em> tidak memotong jam kerja produktif unit di <em>front</em> dan tidak terjadi <em>breakdown</em> mendadak saat operasi.</td>
+                                    <td class="py-2.5 px-3 align-top">Eksekusi terjadwal pada 5 slot waktu khusus sehingga jam operasi produksi tidak terganggu dan target produksi harian tetap tercapai.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">5. Manajemen<br><span class="text-xs font-normal text-slate-500">(PT Putra Perkasa Abadi)</span></td>
+                                    <td class="py-2.5 px-3 align-top">Efisiensi biaya perbaikan komponen <em>engine</em>, pengendalian operasional berbasis sistem yang transparan, serta kepatuhan standar K3 (<em>zero accident</em>).</td>
+                                    <td class="py-2.5 px-3 align-top">Menurunkan biaya <em>unscheduled breakdown</em> dari rata-rata 8 unit/bulan menjadi maksimal 2 unit/bulan serta mewujudkan sistem <em>management control</em> yang terukur.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">6. Customer<br><span class="text-xs font-normal text-slate-500">(Owner / Pemberi Kerja)</span></td>
+                                    <td class="py-2.5 px-3 align-top">Keandalan armada alat berat yang tinggi selama beroperasi sehingga kelancaran aktivitas penambangan tetap terjaga.</td>
+                                    <td class="py-2.5 px-3 align-top">Meningkatkan keandalan performa unit di lapangan dan menjaga kepercayaan <em>customer</em> terhadap kualitas layanan operasional PT PPA.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 2: IDENTIFIKASI PENYEBAB -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Step 2: Identifikasi Penyebab
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Sub-Bagian</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Isi Planning &amp; Eviden Aktual yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">2.1. Tinjauan Objek Masalah</td>
+                                <td class="py-3 px-4 align-top space-y-1.5">
+                                    <p><strong class="text-slate-900">Planning (Kondisi Awal):</strong> Pada kondisi awal, penyusunan jadwal (<em>schedule</em>), distribusi penugasan, serta pelaporan dokumentasi eviden masih dilakukan secara manual melalui grup WhatsApp. Admin hanya melakukan rekapitulasi pencapaian (<em>achievement</em>) harian tanpa mencatat akumulasi frekuensi pembersihan (<em>cleaning</em>) pada masing-masing unit. Di lapangan, kontrol riwayat pembersihan hanya mengandalkan penulisan tanggal eksekusi secara manual pada fisik <em>air cleaner</em> yang kerap terlewatkan oleh personel, termasuk saat pembersihan dilakukan bersamaan dengan jadwal <em>service</em>. Kondisi tersebut menyebabkan <em>air cleaner</em> dibersihkan secara berulang melebihi batas kelayakan tanpa dilakukan penggantian komponen baru, sehingga ditemukan rusak serta tidak layak pakai dan menjadi indikasi pemicu terjadinya <strong>engine blok</strong>.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Tangkapan layar (<em>screenshot</em>) alur kerja lama (distribusi jadwal &amp; pelaporan eviden melalui grup WhatsApp), contoh rekapitulasi lama yang hanya mencatat <em>achievement</em> harian, dokumentasi foto <em>air cleaner</em> yang rusak/tidak layak pakai atau tanpa catatan tanggal eksekusi, serta foto kondisi unit <em>breakdown</em>.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">2.2. Analisis Sebab Akibat</td>
+                                <td class="py-3 px-4 align-top space-y-1.5">
+                                    <p><strong class="text-slate-900">Planning:</strong> Identifikasi akar masalah temuan <em>air cleaner</em> rusak/tidak layak pakai dan <em>unscheduled breakdown engine</em> (indikasi <strong>engine blok</strong>) ditinjau dari 4 faktor utama:</p>
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li><strong>Method:</strong> Penyusunan jadwal serta pelaporan eviden masih dilakukan secara manual melalui grup WhatsApp; rekapitulasi admin hanya berfokus pada pencapaian (<em>achievement</em>) harian tanpa mencatat akumulasi frekuensi <em>cleaning</em> per unit; belum tersedia batasan kuota penyemprotan sebelum penggantian baru; aktivitas pembersihan <em>air cleaner</em> saat <em>service</em> belum terdokumentasi secara terintegrasi.</li>
+                                        <li><strong>Man:</strong> Kontrol riwayat pembersihan masih mengandalkan penulisan tanggal eksekusi secara manual pada fisik <em>air cleaner</em> sehingga kerap terlewatkan oleh personel, termasuk saat pembersihan dilakukan bersamaan dengan <em>service</em>.</li>
+                                        <li><strong>Machine:</strong> <em>Air cleaner</em> terus dioperasikan dan dibersihkan secara berulang dalam kondisi pori-pori rusak atau tidak layak pakai sehingga berisiko memicu indikasi terjadinya <strong>engine blok</strong>.</li>
+                                        <li><strong>Environment:</strong> Paparan debu area tambang (Coal &amp; OB) yang tinggi serta kendala cuaca hujan saat pelaksanaan pekerjaan di lapangan.</li>
+                                    </ul>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Diagram <em>Fishbone</em> (Ishikawa) lengkap beserta catatan hasil diskusi tim.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">2.3. Menentukan Akar Penyebab Dominan</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Akar penyebab dominan adalah <strong>belum terintegrasinya sistem penjadwalan dan pencatatan riwayat pembersihan (distribusi jadwal masih manual melalui grup WhatsApp, rekapitulasi admin hanya mencatat <em>achievement</em> harian tanpa menghitung akumulasi frekuensi <em>cleaning</em> per unit, serta penulisan tanggal manual pada fisik <em>air cleaner</em> kerap terlewatkan termasuk saat <em>service</em>)</strong>. Kondisi ini mengakibatkan <em>air cleaner</em> dibersihkan secara berulang tanpa penggantian tepat waktu hingga rusak/tidak layak pakai dan menjadi indikasi pemicu terjadinya <strong>engine blok</strong>.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Tabel verifikasi fakta lapangan (data temuan <em>air cleaner</em> tidak layak/tanpa catatan tanggal, bukti rekapitulasi manual lama, dan riwayat kasus <em>breakdown engine</em>).</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- STEP 3: PENENTUAN SOLUSI -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Step 3: Penentuan Solusi
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Sub-Bagian</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Isi Planning &amp; Eviden Aktual yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">3.1. Membuat Daftar Alternatif Solusi</td>
+                                <td class="py-3 px-4 align-top space-y-2">
+                                    <p><strong class="text-slate-900">Planning:</strong> Solusi terpilih adalah <strong>pembuatan aplikasi scheduling &amp; monitoring air cleaner secara realtime</strong> yang terintegrasi dengan rekapan job selesai, dilengkapi batasan kuota penyemprotan sebelum ganti baru:</p>
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li><strong>Unit Coal (PC500, PC300):</strong> 3x semprot ganti baru, interval 4 hari sekali.</li>
+                                        <li><strong>Unit Coal Big (PC2000, PC1250, PC850):</strong> 3x semprot ganti baru, interval 5 hari sekali.</li>
+                                        <li><strong>Unit Non-Coal (PC2000, PC1250, PC850, PC500, PC300, PC200, D85, D15):</strong> 6x semprot ganti baru, interval 7 hari sekali.</li>
+                                        <li><strong>Kolaborasi Tim Track &amp; Auto-Reset:</strong> Tim Track turut memonitoring unit yang sudah waktunya ganti di aplikasi, melakukan <em>action</em> penggantian <em>air cleaner</em> baru, dan setelah diganti <em>timeframe</em>/hitungan otomatis <strong>ter-reset ke nol (0)</strong>.</li>
+                                    </ul>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Tabel matriks perbandingan ide solusi (efektivitas, biaya, waktu) dan <em>screenshot</em> tampilan menu monitoring aplikasi (termasuk fitur reset ke nol).</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">3.2. Analisis Risiko Terhadap Solusi Terpilih</td>
+                                <td class="py-3 px-4 align-top space-y-2">
+                                    <p><strong class="text-slate-900">Planning &amp; Mitigasi Risiko:</strong></p>
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li><strong>Risiko Hujan:</strong> Jika Shift 1 hujan, beban dipending ke Shift 2 agar target harian tetap <em>close</em>. Jika Shift 1 &amp; 2 hujan, pending maksimal ke tanggal berikutnya (diusahakan segera <em>close</em>).</li>
+                                        <li><strong>Risiko Mengganggu Produksi:</strong> Penetapan 5 slot jam eksekusi khusus agar tidak memotong jam kerja produktif.</li>
+                                        <li><strong>Risiko Keselamatan Kerja (Safety):</strong> Pembuatan &amp; penerapan <strong>IK (Instruksi Kerja)</strong> dari awal hingga selesai pekerjaan.</li>
+                                    </ul>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Tabel analisis risiko &amp; mitigasi, serta dokumen draf IK (Instruksi Kerja).</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Skema Schedule Maintenance Air Cleaner -->
+                <div class="pt-2 space-y-2 keep-together">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Skema Schedule Maintenance Air Cleaner (Coal &amp; OB)</h3>
+                    <p class="text-xs sm:text-sm text-slate-600">
+                        Ringkasan cakupan: <strong>13 Model Unit Terjadwal</strong> | Interval Area Coal: <strong>4 s/d 5 Hari (3x Clean)</strong> | Interval Area OB: <strong>7 Hari (6x Clean)</strong>.
+                    </p>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 uppercase text-xs">
+                                    <th class="py-2.5 px-3 font-bold">Area</th>
+                                    <th class="py-2.5 px-3 font-bold">Kategori &amp; Metode</th>
+                                    <th class="py-2.5 px-3 font-bold">Interval</th>
+                                    <th class="py-2.5 px-3 font-bold">Frekuensi Clean</th>
+                                    <th class="py-2.5 px-3 font-bold">Daftar Model Unit</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-slate-700">
+                                <tr>
+                                    <td class="py-2 px-3 font-bold text-blue-900">COAL</td>
+                                    <td class="py-2 px-3">Big Digger (Cleaning)</td>
+                                    <td class="py-2 px-3 font-bold">5 Hari</td>
+                                    <td class="py-2 px-3 font-bold">3x Clean</td>
+                                    <td class="py-2 px-3">PC 1250-8R, PC 1250SP-11R, PC 2000-8, PC850-8R1</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-bold text-blue-900">COAL</td>
+                                    <td class="py-2 px-3">Small (Cleaning)</td>
+                                    <td class="py-2 px-3 font-bold">4 Hari</td>
+                                    <td class="py-2 px-3 font-bold">3x Clean</td>
+                                    <td class="py-2 px-3">PC300SE-8M0, PC500LC-10R</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-bold text-amber-800">OB (Overburden)</td>
+                                    <td class="py-2 px-3">Big Digger (Cleaning)</td>
+                                    <td class="py-2 px-3 font-bold">7 Hari</td>
+                                    <td class="py-2 px-3 font-bold">6x Clean</td>
+                                    <td class="py-2 px-3">CAT395, PC 1250SP-11R, PC 2000-8, PC3400-11M0</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-bold text-amber-800">OB (Overburden)</td>
+                                    <td class="py-2 px-3">Dozer (Cleaning)</td>
+                                    <td class="py-2 px-3 font-bold">7 Hari</td>
+                                    <td class="py-2 px-3 font-bold">6x Clean</td>
+                                    <td class="py-2 px-3">D155A-6, D85ESS-2</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-bold text-amber-800">OB (Overburden)</td>
+                                    <td class="py-2 px-3">Small (Cleaning)</td>
+                                    <td class="py-2 px-3 font-bold">7 Hari</td>
+                                    <td class="py-2 px-3 font-bold">6x Clean</td>
+                                    <td class="py-2 px-3">PC200-8M0, PC210-10M0, PC300SE-8M0, PC300SE-8M2, PC500LC-10R</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Model Unit Dual Area -->
+                <div class="pt-2 space-y-2 keep-together">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Model Unit di Area Coal &amp; OB (Dual Area)</h3>
+                    <p class="text-xs sm:text-sm text-slate-600">
+                        Model berikut beroperasi di kedua area, sehingga jadwal maintenance mengikuti area kerja unit saat ini:
+                    </p>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-amber-50 border-b-2 border-slate-700 text-slate-900 uppercase text-xs">
+                                    <th class="py-2.5 px-3 font-bold">Model Unit</th>
+                                    <th class="py-2.5 px-3 font-bold">Jadwal Area Coal</th>
+                                    <th class="py-2.5 px-3 font-bold">Jadwal Area OB</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-slate-700">
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">PC 1250SP-11R</td>
+                                    <td class="py-2 px-3">5 Hari · 3x Clean</td>
+                                    <td class="py-2 px-3">7 Hari · 6x Clean</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">PC 2000-8</td>
+                                    <td class="py-2 px-3">5 Hari · 3x Clean</td>
+                                    <td class="py-2 px-3">7 Hari · 6x Clean</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">PC300SE-8M0</td>
+                                    <td class="py-2 px-3">4 Hari · 3x Clean</td>
+                                    <td class="py-2 px-3">7 Hari · 6x Clean</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 px-3 font-semibold text-slate-900">PC500LC-10R</td>
+                                    <td class="py-2 px-3">4 Hari · 3x Clean</td>
+                                    <td class="py-2 px-3">7 Hari · 6x Clean</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 4: RENCANA PERBAIKAN -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Step 4: Rencana Perbaikan
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Sub-Bagian</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Isi Planning &amp; Eviden Aktual yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">4.1. Rencana Perbaikan</td>
+                                <td class="py-3 px-4 align-top space-y-2">
+                                    <p><strong class="text-slate-900">Planning Implementasi Tim LT &amp; Tim Track (5W+2H):</strong></p>
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li><strong>Pemetaan Beban Mingguan:</strong> Total unit dibagi rata per tipe &amp; unit selama 7 hari (Minggu s/d Sabtu). Contoh: 70 unit dibagi 7 hari = <strong>10 unit/hari</strong>.</li>
+                                        <li><strong>Pembagian Beban per LT:</strong> Dibagi rata ke seluruh LT di area. Contoh: 5 unit LT = <strong>2 unit/hari per LT</strong>.</li>
+                                        <li><strong>Jadwal Waktu Action:</strong> Shift 1 (<strong>08:00 s/d 09:00</strong>, <strong>12:00 s/d 13:00</strong>, <strong>16:00 s/d 16:12</strong>) dan Shift 2 (<strong>20:00 s/d 21:00</strong>, <strong>00:00 s/d 01:00</strong>).</li>
+                                        <li><strong>Koordinasi Penggantian (Tim Track):</strong> Tim Track memantau notifikasi/status unit di aplikasi dan mengeksekusi penggantian <em>air cleaner</em> baru, lalu sistem otomatis me-reset <em>timeframe</em> ke nol.</li>
+                                    </ul>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Tabel rencana kerja 5W+2H lengkap dengan PIC (Tim SE, Tim LT, Tim Track), target tanggal, dan estimasi biaya.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">4.2. Pengesahan Rencana</td>
+                                <td class="py-3 px-4 align-top">
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Kolom tanda tangan persetujuan rencana perbaikan oleh Fasilitator dan Pimpinan Departemen.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Tabel Rincian 5W + 2H -->
+                <div class="pt-2 space-y-2">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Rincian Rencana Perbaikan (5W + 2H)</h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 uppercase text-xs">
+                                    <th class="py-2.5 px-3 w-1/4 font-bold">Unsur 5W+2H</th>
+                                    <th class="py-2.5 px-3 w-3/4 font-bold">Rencana Pelaksanaan (Planning)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-slate-700">
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">What (Apa)</td>
+                                    <td class="py-2.5 px-3 align-top">Optimalisasi <em>management control</em> melalui pembuatan aplikasi <em>scheduling</em> &amp; monitoring <em>air cleaner</em> secara <em>realtime</em>, penerapan skema kuota penyemprotan, pemetaan beban harian Tim LT, integrasi penggantian oleh Tim Track, serta pembakuan Instruksi Kerja (IK).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Why (Mengapa)</td>
+                                    <td class="py-2.5 px-3 align-top">Menggantikan proses manual melalui grup WhatsApp serta pencatatan tanggal pada fisik komponen yang kerap terlewatkan (termasuk saat <em>service</em>), mencegah pembersihan <em>air cleaner</em> secara berulang hingga rusak/tidak layak pakai yang menjadi indikasi terjadinya <strong>engine blok</strong>, serta menurunkan <em>unscheduled breakdown engine</em> dari rata-rata 8 unit/bulan menjadi maksimal 2 unit/bulan.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Where (Di mana)</td>
+                                    <td class="py-2.5 px-3 align-top">Area kerja Coal dan OB (Overburden / Non-Coal) PT Putra Perkasa Abadi (Section Support Equipment).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">When (Kapan)</td>
+                                    <td class="py-2.5 px-3 align-top">Pelaksanaan rutin setiap hari (Minggu s/d Sabtu) pada 5 slot waktu eksekusi: Shift 1 (08:00 s/d 09:00, 12:00 s/d 13:00, 16:00 s/d 16:12) dan Shift 2 (20:00 s/d 21:00, 00:00 s/d 01:00), dengan jadwal implementasi mulai [Tanggal Mulai Implementasi].</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Who (Siapa / PIC)</td>
+                                    <td class="py-2.5 px-3 align-top">
+                                        <ul class="list-disc pl-5 space-y-1">
+                                            <li><strong>Tim SE (Admin &amp; GL):</strong> Pembuatan sistem aplikasi, pemetaan jadwal mingguan, dan monitoring <em>realtime</em>.</li>
+                                            <li><strong>Tim LT (Lubetruck):</strong> Eksekusi <em>cleaning air cleaner</em> harian sesuai jadwal, slot waktu, dan IK.</li>
+                                            <li><strong>Tim Track:</strong> Monitoring status unit siap ganti di aplikasi dan eksekusi penggantian <em>air cleaner</em> baru.</li>
+                                        </ul>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">How (Bagaimana)</td>
+                                    <td class="py-2.5 px-3 align-top">
+                                        <ul class="list-disc pl-5 space-y-1">
+                                            <li>Memetakan dan membagi rata total unit per minggu ke masing-masing hari serta per unit LT (contoh: 70 unit dibagi 7 hari = 10 unit/hari, dibagi 5 LT = 2 unit/LT).</li>
+                                            <li>Menerapkan aturan kuota semprot sebelum ganti baru (Coal Small 3x / 4 hari, Coal Big 3x / 5 hari, OB/Non-Coal 6x / 7 hari).</li>
+                                            <li>Mengalihkan beban Shift 1 ke Shift 2 apabila hujan (maksimal pending ke hari berikutnya jika kedua shift hujan).</li>
+                                            <li>Menginput hasil job selesai ke aplikasi; saat kuota tercapai, Tim Track mengganti <em>air cleaner</em> baru dan <em>timeframe</em> otomatis ter-reset ke nol.</li>
+                                            <li>Menjalankan seluruh pekerjaan sesuai prosedur <strong>IK (Instruksi Kerja)</strong>.</li>
+                                        </ul>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">How Much (Berapa Biaya)</td>
+                                    <td class="py-2.5 px-3 align-top">Memanfaatkan perangkat dan sumber daya internal yang sudah tersedia (estimasi biaya tambahan: [Isi Estimasi Biaya / Rp 0 jika internal]).</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 5: PENERAPAN RENCANA PERBAIKAN -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Step 5: Penerapan Rencana Perbaikan
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Sub-Bagian</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Isi Planning &amp; Eviden Aktual yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">5.1. Persiapan Kompetensi Tim</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Sosialisasi cara penggunaan aplikasi monitoring, skema kuota semprot, jadwal slot waktu, alur koordinasi penggantian bersama <strong>Tim Track</strong>, dan prosedur IK kepada seluruh personel terkait.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Foto kegiatan <em>briefing</em>/sosialisasi/<em>training</em> Tim LT &amp; Tim Track beserta daftar hadir peserta.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">5.2. Persiapan Sumber Daya yang Dibutuhkan</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Kesiapan aplikasi monitoring <em>air cleaner</em>, perangkat akses (HP/PC/Tablet), unit LT, peralatan <em>cleaning</em>, APD, dan dokumen IK.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Foto kesiapan aplikasi, peralatan kerja tim LT, dan dokumen IK di lapangan.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">5.3. Pelaksanaan Rencana, Pemantauan &amp; Pengukuran Data Valid</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Eksekusi <em>cleaning</em> harian oleh tim LT sesuai slot waktu, pencatatan job selesai ke menu monitoring <em>air cleaner</em>, serta penggantian <em>air cleaner</em> baru oleh <strong>Tim Track</strong> saat kuota tercapai diikuti <em>auto-reset timeframe</em> ke nol.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Foto dokumentasi kegiatan <em>cleaning</em> (Tim LT) &amp; penggantian baru (Tim Track) sesuai IK, <em>screenshot</em> log data monitoring <em>realtime</em> &amp; status reset ke nol, serta bukti <em>close job</em> harian &amp; penanganan pending saat hujan.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Alur Kerja Sistem -->
+                <div class="pt-2 space-y-2">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Alur Kerja Sistem &amp; Penjelasan Tampilan Aplikasi (Planning s/d Penggantian Baru)</h3>
+                    <p class="text-xs sm:text-sm text-slate-600">
+                        Berikut adalah alur kerja menyeluruh mulai dari pembuatan jadwal oleh Tim SE hingga penggantian <em>air cleaner</em> baru oleh Tim Track:
+                    </p>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 uppercase text-xs">
+                                    <th class="py-2.5 px-3 w-14 font-bold">Tahap</th>
+                                    <th class="py-2.5 px-3 w-1/4 font-bold">Tampilan / Menu Sistem</th>
+                                    <th class="py-2.5 px-3 font-bold">Alur Kerja &amp; Penjelasan Fitur</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-slate-700">
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold text-slate-900 align-top">1</td>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Planning Schedule Unit (Excel Tim SE)</td>
+                                    <td class="py-2.5 px-3 align-top"><strong>Tim SE</strong> menyusun jadwal induk (<em>master schedule</em>) unit track yang sudah di-<em>plotting</em> per model, area kerja (misal KGU Utara/Selatan, Output), dan interval hari (5 hari sekali untuk Coal, 7 hari sekali untuk Non-Coal/OB) sepanjang bulan.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold text-slate-900 align-top">2</td>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Input Harian Aplikasi (Admin Mode Desktop)</td>
+                                    <td class="py-2.5 px-3 align-top">Setiap hari, <strong>Admin</strong> menginput daftar unit sesuai jadwal harian ke dalam aplikasi (menu <em>Lubetruck &gt; Air Cleaner</em>) lengkap dengan pembagian cluster (KGU Selatan, Tengah, Utara), slot waktu, nomor lambung armada <strong>LT</strong>, serta personel (Operator &amp; MP).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold text-slate-900 align-top">3</td>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Eksekusi Lapangan (Tim LT Mode HP)</td>
+                                    <td class="py-2.5 px-3 align-top"><strong>Tim Lapangan (LT)</strong> membuka aplikasi melalui HP untuk mengecek jadwal harian yang telah ditetapkan, melihat lokasi unit, jumlah riwayat <em>cleaning</em>, serta menekan tombol <strong>ACTION</strong> untuk mengerjakan dan menutup job (<em>close job</em>).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold text-slate-900 align-top">4</td>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Detail Job Eksekusi &amp; Job Service</td>
+                                    <td class="py-2.5 px-3 align-top">Setiap job yang selesai terekam detailnya (Nomor ID, realisasi jam &amp; durasi kerja, catatan/kendala, serta <strong>dokumentasi foto eviden</strong>). Pekerjaan <em>service</em> yang juga melakukan semprot <em>air cleaner</em> otomatis ikut terekap, lengkap dengan <strong>peringatan kuning</strong> jika interval semprot terlalu pendek (&le; 1 hari).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold text-slate-900 align-top">5</td>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Monitoring Clean Air Cleaner (Tim SE &amp; Tim Track)</td>
+                                    <td class="py-2.5 px-3 align-top">Seluruh job <em>close</em> otomatis terekap ke menu <strong>Monitoring Clean Air Cleaner</strong>. Tampilan ini memperlihatkan <em>timeframe</em> siklus semprot (Ke-1 s/d Ke-6 untuk Non-Coal, atau Ke-1 s/d Ke-3 untuk Coal) dengan indikator warna hijau (normal) dan kuning (interval pendek). Unit yang mencapai batas kuota otomatis berstatus <strong>Masa Pergantian</strong>.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold text-slate-900 align-top">6</td>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Daftar Replace &amp; Detail Penggantian Baru (Tim Track)</td>
+                                    <td class="py-2.5 px-3 align-top"><strong>Tim Track</strong> memantau unit berstatus <em>Masa Pergantian</em>, mengeksekusi penggantian <em>air cleaner</em> baru di lapangan, lalu mengklik <strong>Replace</strong> dan mengunggah foto eviden (disertai kode unit &amp; tanggal pada filter baru). Data masuk ke tab <strong>Replace Log</strong> (status <em>Telah Diganti</em>) dan <em>timeframe</em> unit otomatis <strong>ter-reset ke nol (0)</strong>.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- LAMPIRAN 8 FOTO TAMPILAN SISTEM & APLIKASI (INTERAKTIF) -->
+                <div id="bagian-foto" class="pt-4 space-y-4">
+                    <div class="space-y-2.5">
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">Lampiran Dokumentasi Tampilan Sistem &amp; Aplikasi (Foto 1 s/d Foto 8)</h3>
+                        <div id="docxDropBanner" class="no-print bg-emerald-50 border-2 border-dashed border-emerald-300 text-emerald-950 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+                            <div class="space-y-1 text-xs sm:text-sm">
+                                <p class="font-bold text-emerald-900">Impor Sekaligus Semua Foto dari Dokumen Word (.docx)</p>
+                                <p class="text-emerald-800">
+                                    Klik tombol di samping (atau tarik file <code class="bg-emerald-100 px-1.5 py-0.5 rounded font-semibold">.docx</code> Anda ke kotak ini) untuk langsung mengisi <strong>Foto 1 s/d Foto 8</strong> secara otomatis. Anda juga tetap bisa memakai <strong>Ctrl+V</strong>, <strong>Pilih Foto</strong>, atau <strong>Link Google Drive</strong> per kotak.
+                                </p>
+                            </div>
+                            <button type="button" id="btnImportDocxBanner" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-sm whitespace-nowrap transition flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                Pilih File Word (.docx)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Wadah 8 Kartu Foto yang akan di-render oleh JavaScript agar rapi dan konsisten -->
+                    <div id="photoCardsContainer" class="space-y-6"></div>
+                </div>
+            </section>
+
+            <!-- STEP 6: EVALUASI SOLUSI -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Step 6: Evaluasi Solusi
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Sub-Bagian</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Isi Planning &amp; Eviden Aktual yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">6.1. Analisis Hasil Perbaikan</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning Hasil:</strong> Target job <em>cleaning air cleaner</em> tercapai (yang secara tidak langsung mendukung pencapaian PA), target produksi tidak terganggu, dan kerja berjalan aman serta selamat.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Grafik perbandingan data aktual <em>breakdown</em> sebelum (8 unit/bulan) vs sesudah perbaikan (target &le; 2 unit/bulan) serta rekapitulasi pencapaian target job <em>cleaning air cleaner</em> (tidak perlu menampilkan data PA).</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">6.2. Memverifikasi Kinerja Keuangan</td>
+                                <td class="py-3 px-4 align-top">
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Perhitungan <em>Cost &amp; Benefit</em> (penghematan biaya <em>unscheduled breakdown engine</em> &amp; <em>sparepart</em> dibanding biaya pembuatan aplikasi/operasional), diverifikasi Finance/Cost Control.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">6.3. Meninjau Masalah yang Belum Terselesaikan (Optional)</td>
+                                <td class="py-3 px-4 align-top">
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Catatan kendala minor selama penerapan (misalnya kasus hujan ekstrem berturut-turut) dan tindak lanjutnya.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">6.4. Meninjau Pengaruh Terhadap Stakeholder</td>
+                                <td class="py-3 px-4 align-top">
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Tabel evaluasi dampak positif bagi Tim LT, Tim Track, Plant, dan Produksi, dilengkapi testimoni singkat dari pengawas/tim produksi.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">6.5. Pendaftaran HAKI (Optional)</td>
+                                <td class="py-3 px-4 align-top">
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Bukti pendaftaran hak cipta aplikasi monitoring (jika diajukan).</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Tabel Perbandingan Before vs After -->
+                <div class="pt-2 space-y-2 keep-together">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Perbandingan Kondisi Before vs After (Planning Evaluasi)</h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 uppercase text-xs">
+                                    <th class="py-2.5 px-3 w-1/4 font-bold">Aspek Evaluasi</th>
+                                    <th class="py-2.5 px-3 w-3/8 font-bold">Before (Kondisi Awal)</th>
+                                    <th class="py-2.5 px-3 w-3/8 font-bold">After (Target / Setelah Perbaikan)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-slate-700">
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Unscheduled Breakdown Engine</td>
+                                    <td class="py-2.5 px-3 align-top">49 unit dalam 6 bulan (Juni s/d Nov 2026), rata-rata <strong>8 unit/bulan</strong>; sering ditemukan <em>air cleaner</em> rusak/tidak layak pakai yang menjadi indikasi terjadinya <strong>engine blok</strong>.</td>
+                                    <td class="py-2.5 px-3 align-top">Menurun signifikan hingga target maksimal <strong>2 unit/bulan</strong> (turun 75%) serta meminimalkan risiko indikasi terjadinya <strong>engine blok</strong>.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Sistem Scheduling &amp; Monitoring</td>
+                                    <td class="py-2.5 px-3 align-top">Penyusunan jadwal, distribusi penugasan, serta pelaporan eviden dilakukan secara manual melalui grup WhatsApp; admin hanya merekap <em>achievement</em> harian tanpa mencatat akumulasi frekuensi <em>cleaning</em> tiap unit.</td>
+                                    <td class="py-2.5 px-3 align-top">Tersedia aplikasi penjadwalan (<em>scheduling</em>) dan menu monitoring <em>air cleaner</em> secara <em>realtime</em> yang otomatis merekap akumulasi siklus <em>cleaning</em> tiap unit dari setiap pekerjaan selesai.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Kontrol Usia Pakai Air Cleaner</td>
+                                    <td class="py-2.5 px-3 align-top">Kontrol riwayat hanya mengandalkan penulisan tanggal eksekusi secara manual pada fisik <em>air cleaner</em> yang kerap terlewatkan (termasuk saat <em>service</em>), sehingga komponen dibersihkan berulang kali hingga rusak/tidak layak pakai tanpa penggantian baru.</td>
+                                    <td class="py-2.5 px-3 align-top">Kuota penyemprotan terukur otomatis di aplikasi (Coal 3x / 4 hari, Coal Big 3x / 5 hari, Non-Coal 6x / 7 hari) termasuk aktivitas <em>cleaning</em> saat <em>service</em> ikut tercatat; saat mencapai batas kuota, <strong>Tim Track</strong> melaksanakan penggantian baru dan <em>timeframe</em> otomatis <strong>ter-reset ke nol</strong>.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Pembagian Beban &amp; Jam Kerja</td>
+                                    <td class="py-2.5 px-3 align-top">Beban tim LT tidak merata, rawan bentrok dengan jam kerja ketat tim produksi, dan terhambat saat hujan.</td>
+                                    <td class="py-2.5 px-3 align-top">Beban rata per hari &amp; per LT (misal 10 unit/hari, 2 unit/LT), 5 slot jam eksekusi aman bagi produksi, serta aturan pending Shift 1 ke Shift 2 saat hujan.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-semibold text-slate-900 align-top">Keselamatan Kerja &amp; Kinerja Unit</td>
+                                    <td class="py-2.5 px-3 align-top">Risiko kerja belum distandarkan secara khusus; <em>breakdown</em> mendadak berisiko menurunkan kesiapan unit (PA).</td>
+                                    <td class="py-2.5 px-3 align-top">Dilengkapi <strong>IK (Instruksi Kerja)</strong> untuk kerja aman &amp; selamat; target job <em>cleaning air cleaner</em> tercapai sehingga secara tidak langsung mendukung pencapaian PA dan target produksi.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 7: STANDARISASI -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Step 7: Standarisasi
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Sub-Bagian</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Isi Planning &amp; Eviden Aktual yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">7.1. Membuat Usulan Standar Baru</td>
+                                <td class="py-3 px-4 align-top space-y-1">
+                                    <p><strong class="text-slate-900">Planning:</strong> Pembakuan <strong>IK (Instruksi Kerja)</strong> <em>cleaning air cleaner</em>, standar kuota penyemprotan per tipe unit, dan penggunaan aplikasi monitoring.</p>
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Draf dokumen IK dan standar jadwal kerja baru.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">7.2. Mengesahkan Standar Baru</td>
+                                <td class="py-3 px-4 align-top">
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Bukti nomor dokumen IK/SOP yang telah resmi disahkan dan ditandatangani manajemen.</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">7.3. Mensosialisasikan Standar Baru</td>
+                                <td class="py-3 px-4 align-top">
+                                    <p><strong class="text-red-700">Eviden Aktual:</strong> Foto dokumentasi dan daftar hadir sosialisasi IK &amp; standar baru kepada seluruh Tim LT, <strong>Tim Track</strong>, dan pihak terkait.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- STEP 8: PENETAPAN TEMA BERIKUTNYA -->
+            <section class="space-y-4">
+                <h2 class="text-base sm:text-lg font-bold uppercase tracking-wide text-red-700 border-b border-slate-300 pb-1.5">
+                    Step 8: Penetapan Tema Berikutnya
+                </h2>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b-2 border-slate-700 text-slate-900 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4 w-1/3 font-bold">Sub-Bagian</th>
+                                <th class="py-3 px-4 w-2/3 font-bold">Keperluan &amp; Data yang Harus Disiapkan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-slate-700">
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">8.1. Penetapan Tema Berikutnya</td>
+                                <td class="py-3 px-4 align-top">Data masalah peringkat kedua dari Diagram Pareto (Step 1.1) atau temuan masalah baru yang dipilih sebagai topik QCC siklus selanjutnya.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">8.2. Jadwal Rencana Berikutnya</td>
+                                <td class="py-3 px-4 align-top"><em>Timeline</em> atau rencana jadwal kerja awal untuk pelaksanaan siklus QCC berikutnya.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-semibold text-slate-900 align-top">8.3. Pengesahan Tema Berikutnya</td>
+                                <td class="py-3 px-4 align-top">Lembar tanda tangan persetujuan tema QCC berikutnya oleh Ketua Tim, Fasilitator, dan Pimpinan Departemen.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Footer Dokumen -->
+            <footer class="pt-4 border-t border-slate-200 flex flex-wrap justify-between items-center text-xs text-slate-500 gap-2">
+                <span>Rekapitulasi &amp; Persiapan QCC | Support Equipment Cemerlang</span>
+                <span>PT Putra Perkasa Abadi</span>
+            </footer>
+
+        </article>
+    </main>
+
+    <script>
+        /**
+         * Konfigurasi 8 lampiran foto tampilan sistem & aplikasi sesuai dokumen Word
+         * Pengguna dapat langsung mengisi ID Google Drive di properti defaultDriveId jika ingin permanen di kode.
+         */
+        const PHOTO_SLOTS = [
+            {
+                id: 'foto1',
+                number: 1,
+                title: 'Foto 1. Tampilan Planning Unit yang Dibuat Tim SE (Excel)',
+                description: 'Jadwal induk (master schedule) unit track yang telah di-plotting oleh Tim SE per model, area kerja, dan interval hari (5 hari sekali untuk Coal, 7 hari sekali untuk Non-Coal/OB) sepanjang bulan.',
+                defaultLocalSrc: 'foto_lampiran/foto1.png',
+                defaultDriveId: ''
+            },
+            {
+                id: 'foto2',
+                number: 2,
+                title: 'Foto 2. Tampilan Unit yang Sudah Di-plotting (Admin Mode Desktop)',
+                description: 'Menu Lubetruck > Air Cleaner versi desktop yang digunakan Admin setiap hari untuk menginput daftar unit sesuai jadwal harian, lengkap dengan pembagian cluster, slot waktu, nomor lambung armada LT, dan personel pelaksana.',
+                defaultLocalSrc: 'foto_lampiran/foto2.png',
+                defaultDriveId: ''
+            },
+            {
+                id: 'foto3',
+                number: 3,
+                title: 'Foto 3. Tampilan Tim Lapangan (Mode HP)',
+                description: 'Tampilan aplikasi versi HP yang dibuka oleh Tim Lapangan (LT) untuk mengecek jadwal harian, lokasi unit, riwayat cleaning, serta menekan tombol ACTION guna mengerjakan dan menutup job (close job).',
+                defaultLocalSrc: 'foto_lampiran/foto3.png',
+                defaultDriveId: ''
+            },
+            {
+                id: 'foto4',
+                number: 4,
+                title: 'Foto 4. Tampilan Monitoring Clean Air Cleaner (Tim SE & Tim Track)',
+                description: 'Rekapitulasi otomatis seluruh job close yang menampilkan timeframe siklus semprot (Ke-1 s/d Ke-6 Non-Coal atau Ke-1 s/d Ke-3 Coal) beserta status Masa Pergantian bagi unit yang telah mencapai batas kuota.',
+                defaultLocalSrc: 'foto_lampiran/foto4.png',
+                defaultDriveId: ''
+            },
+            {
+                id: 'foto5',
+                number: 5,
+                title: 'Foto 5. Tampilan Daftar Replace (Unit yang Sudah Di-action Tim Track)',
+                description: 'Tab Replace Log yang merekam riwayat unit yang telah diganti air cleaner barunya oleh Tim Track (status Telah Diganti), sekaligus menandakan timeframe unit otomatis ter-reset ke nol (0).',
+                defaultLocalSrc: 'foto_lampiran/foto5.png',
+                defaultDriveId: ''
+            },
+            {
+                id: 'foto6',
+                number: 6,
+                title: 'Foto 6. Detail Job yang Sudah Dieksekusi (Clean Air Cleaner)',
+                description: 'Tampilan detail riwayat pekerjaan Clean Air Cleaner yang sudah selesai, memuat Nomor ID, realisasi jam & durasi kerja, catatan/kendala, serta dokumentasi foto eviden lapangan.',
+                defaultLocalSrc: 'foto_lampiran/foto6.png',
+                defaultDriveId: ''
+            },
+            {
+                id: 'foto7',
+                number: 7,
+                title: 'Foto 7. Detail Air Cleaner yang Sudah Diganti (Replace Air Cleaner)',
+                description: 'Tampilan detail penggantian air cleaner baru oleh Tim Track, dilengkapi tanggal/waktu realisasi, teknisi pelaksana, serta foto eviden filter baru yang bertuliskan kode unit dan tanggal pemasangan.',
+                defaultLocalSrc: 'foto_lampiran/foto7.png',
+                defaultDriveId: ''
+            },
+            {
+                id: 'foto8',
+                number: 8,
+                title: 'Foto 8. Detail Job Service (Terekap Cleaning Air Cleaner)',
+                description: 'Tampilan detail pekerjaan Job Request (Service) yang turut melakukan penyemprotan air cleaner sehingga otomatis masuk ke hitungan monitoring, lengkap dengan peringatan kuning jika interval semprot terlalu pendek (<= 1 hari).',
+                defaultLocalSrc: 'foto_lampiran/foto8.png',
+                defaultDriveId: ''
+            }
+        ];
+
+        const STORAGE_KEY = 'qcc_se_cemerlang_photos_v1';
+        let savedData = {};
+        let toastTimer = null;
+
+        /**
+         * Menampilkan pesan toast singkat di pojok kanan bawah
+         */
+        function showToast(message) {
+            const box = document.getElementById('toastBox');
+            const msg = document.getElementById('toastMessage');
+            if (!box || !msg) return;
+            msg.textContent = message;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3500);
+        }
+
+        /**
+         * Membaca penyimpanan lokal dengan aman (menghindari error di lingkungan iframe)
+         */
+        function loadStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (err) {
+                return {};
+            }
+        }
+
+        /**
+         * Menyimpan konfigurasi link/foto ke penyimpanan lokal dengan aman
+         */
+        function saveStorage(silent) {
+            try {
+                // Hanya simpan tautan permanen (bukan blob sementara) agar tidak melebihi batas kuota browser
+                const persistable = {};
+                Object.keys(savedData).forEach(key => {
+                    if (savedData[key] && savedData[key].src && !savedData[key].src.startsWith('blob:')) {
+                        persistable[key] = savedData[key];
+                    }
+                });
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
+            } catch (err) {
+                // Jika ukuran gambar lokal melebihi kuota localStorage, tetap tampil di sesi aktif
+                if (!silent) {
+                    showToast('Foto tampil di halaman ini (gunakan Cetak/Simpan PDF agar permanen).');
+                }
+            }
+        }
+
+        /**
+         * Mengonversi berbagai format link Google Drive atau ID mentah menjadi URL gambar langsung:
+         * https://lh3.googleusercontent.com/d/{FILE_ID}
+         */
+        function parseGoogleDriveUrl(input) {
+            const trimmed = (input || '').trim();
+            if (!trimmed) return '';
+
+            // Jika sudah memakai format lh3.googleusercontent.com/d/
+            if (trimmed.includes('lh3.googleusercontent.com/d/')) {
+                return trimmed;
+            }
+
+            // Ekstrak ID dari link /file/d/{ID}/...
+            const matchFileD = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+            if (matchFileD && matchFileD[1]) {
+                return 'https://lh3.googleusercontent.com/d/' + matchFileD[1];
+            }
+
+            // Ekstrak ID dari parameter ?id={ID} atau &id={ID}
+            const matchParamId = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (matchParamId && matchParamId[1]) {
+                return 'https://lh3.googleusercontent.com/d/' + matchParamId[1];
+            }
+
+            // Jika user memasukkan URL gambar lain secara langsung (http/https)
+            if (/^https?:\/\//i.test(trimmed)) {
+                return trimmed;
+            }
+
+            // Jika user hanya menempelkan ID file Google Drive
+            if (/^[a-zA-Z0-9_-]{15,}$/.test(trimmed)) {
+                return 'https://lh3.googleusercontent.com/d/' + trimmed;
+            }
+
+            return '';
+        }
+
+        /**
+         * Memperbarui penghitung foto yang sudah terpasang
+         */
+        function updatePhotoCounter() {
+            const count = PHOTO_SLOTS.filter(slot => Boolean(savedData[slot.id] && savedData[slot.id].src)).length;
+            const counterEl = document.getElementById('photoCounter');
+            if (counterEl) {
+                counterEl.textContent = count + ' / ' + PHOTO_SLOTS.length;
+            }
+        }
+
+        /**
+         * Memasang gambar ke dalam slot tertentu
+         */
+        function setSlotImage(slotId, src, sourceLabel, silent) {
+            const imgEl = document.getElementById('img-' + slotId);
+            const placeholderEl = document.getElementById('placeholder-' + slotId);
+            const errorEl = document.getElementById('error-' + slotId);
+            const removeBtn = document.getElementById('remove-' + slotId);
+
+            if (!imgEl || !placeholderEl) return;
+
+            // Lepaskan blob URL lama jika ada agar memori browser tetap ringan
+            if (savedData[slotId] && savedData[slotId].src && savedData[slotId].src.startsWith('blob:') && savedData[slotId].src !== src) {
+                try {
+                    URL.revokeObjectURL(savedData[slotId].src);
+                } catch (e) {}
+            }
+
+            errorEl.classList.add('hidden');
+            imgEl.src = src;
+            imgEl.classList.remove('hidden');
+            placeholderEl.classList.add('hidden');
+            if (removeBtn) removeBtn.classList.remove('hidden');
+
+            savedData[slotId] = { src: src, source: sourceLabel || 'custom' };
+            saveStorage(Boolean(silent));
+            updatePhotoCounter();
+        }
+
+        /**
+         * Menghapus gambar dari slot tertentu
+         */
+        function clearSlotImage(slotId) {
+            const imgEl = document.getElementById('img-' + slotId);
+            const placeholderEl = document.getElementById('placeholder-' + slotId);
+            const errorEl = document.getElementById('error-' + slotId);
+            const removeBtn = document.getElementById('remove-' + slotId);
+            const inputUrl = document.getElementById('url-' + slotId);
+            const inputFile = document.getElementById('file-' + slotId);
+
+            if (savedData[slotId] && savedData[slotId].src && savedData[slotId].src.startsWith('blob:')) {
+                try {
+                    URL.revokeObjectURL(savedData[slotId].src);
+                } catch (e) {}
+            }
+
+            if (imgEl) {
+                imgEl.removeAttribute('src');
+                imgEl.classList.add('hidden');
+            }
+            if (placeholderEl) placeholderEl.classList.remove('hidden');
+            if (errorEl) errorEl.classList.add('hidden');
+            if (removeBtn) removeBtn.classList.add('hidden');
+            if (inputUrl) inputUrl.value = '';
+            if (inputFile) inputFile.value = '';
+
+            delete savedData[slotId];
+            saveStorage(true);
+            updatePhotoCounter();
+        }
+
+        /**
+         * Membaca file Word (.docx) dan mengekstrak seluruh foto secara berurutan ke Foto 1 s/d Foto 8
+         */
+        async function importPhotosFromDocx(file) {
+            if (!file || !file.name.toLowerCase().endsWith('.docx')) {
+                showToast('Harap pilih file Microsoft Word dengan format .docx.');
+                return;
+            }
+            if (typeof JSZip === 'undefined') {
+                showToast('Library pembaca Word belum termuat. Periksa koneksi internet lalu muat ulang halaman.');
+                return;
+            }
+
+            showToast('Membaca dan mengekstrak foto dari dokumen Word (.docx)...');
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const zip = await JSZip.loadAsync(arrayBuffer);
+
+                // 1. Baca pemetaan relasi gambar (rId -> path media) dari word/_rels/document.xml.rels
+                const relsMap = {};
+                const relsFile = zip.file('word/_rels/document.xml.rels');
+                if (relsFile) {
+                    const relsText = await relsFile.async('string');
+                    const relsDoc = new DOMParser().parseFromString(relsText, 'application/xml');
+                    const relNodes = relsDoc.getElementsByTagName('*');
+                    for (let i = 0; i < relNodes.length; i++) {
+                        const node = relNodes[i];
+                        if (node.localName === 'Relationship') {
+                            const id = node.getAttribute('Id');
+                            const target = node.getAttribute('Target');
+                            if (id && target) {
+                                relsMap[id] = target.replace(/^\/+/, '');
+                            }
+                        }
+                    }
+                }
+
+                // 2. Baca urutan kemunculan gambar sesuai tata letak di word/document.xml
+                const orderedTargets = [];
+                const docFile = zip.file('word/document.xml');
+                if (docFile) {
+                    const docText = await docFile.async('string');
+                    const xmlDoc = new DOMParser().parseFromString(docText, 'application/xml');
+                    const allNodes = xmlDoc.getElementsByTagName('*');
+                    for (let i = 0; i < allNodes.length; i++) {
+                        const node = allNodes[i];
+                        let rId = null;
+                        if (node.localName === 'blip') {
+                            rId = node.getAttribute('r:embed') || node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed');
+                        } else if (node.localName === 'imagedata') {
+                            rId = node.getAttribute('r:id') || node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+                        }
+                        if (rId && relsMap[rId]) {
+                            let mediaPath = relsMap[rId];
+                            if (!mediaPath.startsWith('word/')) {
+                                mediaPath = 'word/' + mediaPath.replace(/^\.\.\//, '');
+                            }
+                            if (!orderedTargets.includes(mediaPath)) {
+                                orderedTargets.push(mediaPath);
+                            }
+                        }
+                    }
+                }
+
+                // 3. Fallback: jika XML tidak memuat rujukan, ambil langsung dari word/media/ urut alami
+                if (orderedTargets.length === 0) {
+                    const mediaFiles = Object.keys(zip.files).filter(name =>
+                        /^word\/media\/.+\.(png|jpe?g|gif|webp|bmp)$/i.test(name)
+                    );
+                    mediaFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+                    orderedTargets.push(...mediaFiles);
+                }
+
+                if (orderedTargets.length === 0) {
+                    showToast('Tidak ditemukan foto di dalam file Word tersebut.');
+                    return;
+                }
+
+                // 4. Pasang tiap gambar ke slot Foto 1 s/d Foto 8 menggunakan Object URL beresolusi penuh
+                const mimeMap = {
+                    png: 'image/png',
+                    jpg: 'image/jpeg',
+                    jpeg: 'image/jpeg',
+                    gif: 'image/gif',
+                    webp: 'image/webp',
+                    bmp: 'image/bmp'
+                };
+
+                let loadedCount = 0;
+                for (let i = 0; i < PHOTO_SLOTS.length && i < orderedTargets.length; i++) {
+                    const entry = zip.file(orderedTargets[i]);
+                    if (!entry) continue;
+
+                    const ext = orderedTargets[i].split('.').pop().toLowerCase();
+                    const mime = mimeMap[ext] || 'image/png';
+                    const rawBytes = await entry.async('uint8array');
+                    const blobUrl = URL.createObjectURL(new Blob([rawBytes], { type: mime }));
+
+                    setSlotImage(PHOTO_SLOTS[i].id, blobUrl, 'docx', true);
+                    loadedCount++;
+                }
+
+                if (loadedCount > 0) {
+                    showToast('Berhasil mengimpor ' + loadedCount + ' foto dari Word (.docx). Siap dicetak ke PDF.');
+                    const fotoSection = document.getElementById('bagian-foto');
+                    if (fotoSection) {
+                        fotoSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                } else {
+                    showToast('Foto pada dokumen Word gagal dibaca. Silakan coba kembali.');
+                }
+            } catch (err) {
+                console.error('Gagal membaca file DOCX:', err);
+                showToast('Gagal membuka file .docx. Pastikan file tidak rusak atau terkunci password.');
+            }
+        }
+
+        /**
+         * Menghapus gambar dari slot tertentu
+         */
+        function clearSlotImage(slotId) {
+            const imgEl = document.getElementById('img-' + slotId);
+            const placeholderEl = document.getElementById('placeholder-' + slotId);
+            const errorEl = document.getElementById('error-' + slotId);
+            const removeBtn = document.getElementById('remove-' + slotId);
+            const inputUrl = document.getElementById('url-' + slotId);
+            const inputFile = document.getElementById('file-' + slotId);
+
+            if (imgEl) {
+                imgEl.removeAttribute('src');
+                imgEl.classList.add('hidden');
+            }
+            if (placeholderEl) placeholderEl.classList.remove('hidden');
+            if (errorEl) errorEl.classList.add('hidden');
+            if (removeBtn) removeBtn.classList.add('hidden');
+            if (inputUrl) inputUrl.value = '';
+            if (inputFile) inputFile.value = '';
+
+            delete savedData[slotId];
+            saveStorage();
+            updatePhotoCounter();
+        }
+
+        /**
+         * Membaca file gambar lokal atau hasil paste clipboard menjadi Object URL / Data URL
+         */
+        function handleImageFile(slotId, file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showToast('File yang dipilih bukan gambar yang valid.');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                if (e.target && e.target.result) {
+                    setSlotImage(slotId, e.target.result, 'local');
+                    showToast('Foto berhasil dipasang pada ' + slotId.toUpperCase() + '.');
+                }
+            };
+            reader.onerror = function () {
+                showToast('Gagal membaca file gambar. Silakan coba lagi.');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /**
+         * Merender seluruh 8 kartu foto dengan fitur Paste (Ctrl+V), Upload, Drag & Drop, dan Link Google Drive
+         */
+        function renderPhotoCards() {
+            const container = document.getElementById('photoCardsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            PHOTO_SLOTS.forEach(slot => {
+                const card = document.createElement('div');
+                card.className = 'photo-card rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs print:shadow-none print:border-slate-300';
+                card.setAttribute('tabindex', '0');
+                card.dataset.slotId = slot.id;
+
+                card.innerHTML = `
+                    <!-- Penjelasan di atas foto (menyatu dalam 1 blok cetak) -->
+                    <div class="space-y-1">
+                        <p class="text-sm font-bold text-slate-900">${slot.title}</p>
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${slot.description}</p>
+                    </div>
+
+                    <!-- Area Tampilan Foto / Dropzone Paste -->
+                    <div id="dropzone-${slot.id}" class="relative rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 min-h-[210px] flex flex-col items-center justify-center p-3 text-center transition hover:border-red-400 focus-within:border-red-600 print:border-solid print:border-slate-200 print:bg-white print:min-h-[120px]">
+                        <div id="placeholder-${slot.id}" class="space-y-1.5 py-6 px-4">
+                            <svg class="w-8 h-8 mx-auto text-slate-400 no-print" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 19.5h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z"/>
+                            </svg>
+                            <p class="text-sm font-semibold text-slate-700">${slot.title}</p>
+                            <p class="no-print text-xs text-slate-500">Klik kotak ini lalu tekan <strong>Ctrl+V</strong> (paste langsung dari Word), tarik gambar ke sini, atau gunakan tombol di bawah.</p>
+                            <p class="hidden print:block text-xs text-slate-400">[ Foto belum dilampirkan ]</p>
+                        </div>
+
+                        <img id="img-${slot.id}" alt="${slot.title}" class="photo-preview-img hidden w-full max-h-[460px] object-contain rounded-lg bg-white" />
+
+                        <div id="error-${slot.id}" class="no-print hidden mt-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 max-w-md">
+                            Gambar dari tautan Google Drive gagal dimuat. Pastikan izin berbagi file di Google Drive sudah diubah menjadi <strong>Siapa saja yang memiliki link (Viewer)</strong>.
+                        </div>
+                    </div>
+
+                    <!-- Kontrol Input Link GDrive & Upload (Otomatis hilang saat cetak PDF) -->
+                    <div class="no-print flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                        <div class="flex-1 flex gap-2">
+                            <input type="text" id="url-${slot.id}" placeholder="Tempel Link / ID Google Drive (https://lh3.googleusercontent.com/d/...)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-transparent" />
+                            <button type="button" id="load-${slot.id}" class="px-3 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl whitespace-nowrap transition">
+                                Muat Link
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="file" id="file-${slot.id}" accept="image/*" class="hidden" />
+                            <button type="button" id="upload-${slot.id}" class="flex-1 sm:flex-none px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl whitespace-nowrap transition">
+                                Pilih Foto
+                            </button>
+                            <button type="button" id="remove-${slot.id}" class="hidden px-3 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-xl whitespace-nowrap transition">
+                                Hapus
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                container.appendChild(card);
+
+                // Event handler elemen dalam kartu
+                const imgEl = document.getElementById('img-' + slot.id);
+                const errorEl = document.getElementById('error-' + slot.id);
+                const placeholderEl = document.getElementById('placeholder-' + slot.id);
+                const urlInput = document.getElementById('url-' + slot.id);
+                const loadBtn = document.getElementById('load-' + slot.id);
+                const fileInput = document.getElementById('file-' + slot.id);
+                const uploadBtn = document.getElementById('upload-' + slot.id);
+                const removeBtn = document.getElementById('remove-' + slot.id);
+                const dropzone = document.getElementById('dropzone-' + slot.id);
+
+                // Tangani jika gambar eksternal (Google Drive) gagal dimuat
+                imgEl.addEventListener('error', function () {
+                    if (!imgEl.getAttribute('src')) return;
+                    imgEl.classList.add('hidden');
+                    placeholderEl.classList.remove('hidden');
+                    errorEl.classList.remove('hidden');
+                });
+
+                // Tombol Muat Link Google Drive
+                loadBtn.addEventListener('click', function () {
+                    const parsedUrl = parseGoogleDriveUrl(urlInput.value);
+                    if (!parsedUrl) {
+                        showToast('Format Link atau ID Google Drive belum valid.');
+                        return;
+                    }
+                    urlInput.value = parsedUrl;
+                    setSlotImage(slot.id, parsedUrl, 'gdrive');
+                    showToast('Memuat foto dari tautan Google Drive.');
+                });
+
+                // Tekan Enter pada kolom input link
+                urlInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        loadBtn.click();
+                    }
+                });
+
+                // Tombol Pilih File Lokal
+                uploadBtn.addEventListener('click', function () {
+                    fileInput.click();
+                });
+
+                fileInput.addEventListener('change', function (e) {
+                    if (e.target.files && e.target.files[0]) {
+                        handleImageFile(slot.id, e.target.files[0]);
+                    }
+                });
+
+                // Tombol Hapus Foto
+                removeBtn.addEventListener('click', function () {
+                    clearSlotImage(slot.id);
+                    showToast('Foto pada slot ' + slot.number + ' telah dihapus.');
+                });
+
+                // Dukungan Drag & Drop file gambar langsung ke kotak
+                dropzone.addEventListener('dragover', function (e) {
+                    e.preventDefault();
+                    dropzone.classList.add('border-red-600', 'bg-red-50/40');
+                });
+
+                dropzone.addEventListener('dragleave', function () {
+                    dropzone.classList.remove('border-red-600', 'bg-red-50/40');
+                });
+
+                dropzone.addEventListener('drop', function (e) {
+                    e.preventDefault();
+                    dropzone.classList.remove('border-red-600', 'bg-red-50/40');
+                    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                        handleImageFile(slot.id, e.dataTransfer.files[0]);
+                    }
+                });
+
+                // Dukungan Paste (Ctrl+V) gambar langsung dari Microsoft Word atau Snipping Tool
+                card.addEventListener('paste', function (e) {
+                    if (document.activeElement === urlInput) return;
+                    const items = (e.clipboardData || window.clipboardData)?.items;
+                    if (!items) return;
+                    for (let i = 0; i < items.length; i++) {
+                        if (items[i].type.indexOf('image') !== -1) {
+                            e.preventDefault();
+                            const blob = items[i].getAsFile();
+                            handleImageFile(slot.id, blob);
+                            break;
+                        }
+                    }
+                });
+
+                // Muat data tersimpan sebelumnya atau defaultDriveId jika ada
+                if (savedData[slot.id] && savedData[slot.id].src) {
+                    const existing = savedData[slot.id];
+                    if (existing.source === 'gdrive') {
+                        urlInput.value = existing.src;
+                    }
+                    setSlotImage(slot.id, existing.src, existing.source);
+                } else if (slot.defaultDriveId) {
+                    const defaultUrl = parseGoogleDriveUrl(slot.defaultDriveId);
+                    if (defaultUrl) {
+                        urlInput.value = defaultUrl;
+                        setSlotImage(slot.id, defaultUrl, 'gdrive');
+                    }
+                } else if (slot.defaultLocalSrc) {
+                    setSlotImage(slot.id, slot.defaultLocalSrc, 'local-default', true);
+                }
+            });
+
+            updatePhotoCounter();
+        }
+
+        // Inisialisasi saat halaman selesai dimuat
+        document.addEventListener('DOMContentLoaded', function () {
+            savedData = loadStorage();
+            renderPhotoCards();
+
+            // Kontrol Impor Otomatis dari File Word (.docx)
+            const docxFileInput = document.getElementById('docxFileInput');
+            const btnImportDocx = document.getElementById('btnImportDocx');
+            const btnImportDocxBanner = document.getElementById('btnImportDocxBanner');
+            const docxDropBanner = document.getElementById('docxDropBanner');
+
+            if (btnImportDocx && docxFileInput) {
+                btnImportDocx.addEventListener('click', function () {
+                    docxFileInput.value = '';
+                    docxFileInput.click();
+                });
+            }
+
+            if (btnImportDocxBanner && docxFileInput) {
+                btnImportDocxBanner.addEventListener('click', function () {
+                    docxFileInput.value = '';
+                    docxFileInput.click();
+                });
+            }
+
+            if (docxFileInput) {
+                docxFileInput.addEventListener('change', function (e) {
+                    if (e.target.files && e.target.files[0]) {
+                        importPhotosFromDocx(e.target.files[0]);
+                    }
+                });
+            }
+
+            if (docxDropBanner) {
+                docxDropBanner.addEventListener('dragover', function (e) {
+                    e.preventDefault();
+                    docxDropBanner.classList.add('border-emerald-600', 'bg-emerald-100/70');
+                });
+
+                docxDropBanner.addEventListener('dragleave', function () {
+                    docxDropBanner.classList.remove('border-emerald-600', 'bg-emerald-100/70');
+                });
+
+                docxDropBanner.addEventListener('drop', function (e) {
+                    e.preventDefault();
+                    docxDropBanner.classList.remove('border-emerald-600', 'bg-emerald-100/70');
+                    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                        importPhotosFromDocx(e.dataTransfer.files[0]);
+                    }
+                });
+            }
+
+            // Tombol Cetak / Simpan PDF
+            const btnPrint = document.getElementById('btnPrintPdf');
+            if (btnPrint) {
+                btnPrint.addEventListener('click', function () {
+                    window.print();
+                });
+            }
+
+            // Kontrol Modal Reset
+            const resetModal = document.getElementById('resetModal');
+            const btnOpenReset = document.getElementById('btnOpenResetModal');
+            const btnCancelReset = document.getElementById('btnCancelReset');
+            const btnConfirmReset = document.getElementById('btnConfirmReset');
+
+            if (btnOpenReset && resetModal) {
+                btnOpenReset.addEventListener('click', function () {
+                    resetModal.classList.remove('hidden');
+                    resetModal.classList.add('flex');
+                });
+            }
+
+            if (btnCancelReset && resetModal) {
+                btnCancelReset.addEventListener('click', function () {
+                    resetModal.classList.add('hidden');
+                    resetModal.classList.remove('flex');
+                });
+            }
+
+            if (btnConfirmReset && resetModal) {
+                btnConfirmReset.addEventListener('click', function () {
+                    PHOTO_SLOTS.forEach(slot => clearSlotImage(slot.id));
+                    resetModal.classList.add('hidden');
+                    resetModal.classList.remove('flex');
+                    showToast('Semua kotak foto berhasil dikosongkan.');
+                });
+            }
+        });
+    </script>
+</body>
+</html>
